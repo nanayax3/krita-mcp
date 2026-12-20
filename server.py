@@ -374,6 +374,8 @@ def krita_import_layer(
 def krita_reorder_layers(layer_ids: list[str], group_id: Optional[str] = None) -> str:
     """
     Reorder sibling layers in the active document, preserving group contents.
+    Krita does not record this operation in its undo history. To restore the
+    previous order, call this tool again with the returned arguments.
 
     Args:
         layer_ids: Every ID returned by krita_list_layers for this group exactly
@@ -386,7 +388,12 @@ def krita_reorder_layers(layer_ids: list[str], group_id: Optional[str] = None) -
     }, timeout=120.0)
     if "error" in result:
         return f"Error: {result['error']}"
-    return f"Layer order (top to bottom): {', '.join(result['layer_ids'])}"
+    previous = result["previous_layer_ids"]
+    if previous == layer_ids:
+        return "Layer order unchanged"
+    restore = {"layer_ids": previous, "group_id": group_id}
+    return (f"Reordered {len(layer_ids)} layers. "
+            f"To restore, call krita_reorder_layers with {json.dumps(restore)}")
 
 
 if __name__ == "__main__":

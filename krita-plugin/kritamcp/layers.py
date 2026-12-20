@@ -134,7 +134,8 @@ def reorder_layers(doc, layer_ids, group_id=None):
     if len(layer_ids) != len(by_id) or set(layer_ids) != by_id.keys():
         raise ValueError("Include every layer ID from krita_list_layers for this group exactly once")
 
-    if layer_ids != list(by_id):
+    previous = list(by_id)
+    if layer_ids != previous:
         # Krita expects bottom-to-top children, including any non-layer nodes.
         ordered = (by_id[i] for i in reversed(layer_ids))
         children = [next(ordered) if _is_layer(n) else n for n in original]
@@ -153,4 +154,4 @@ def reorder_layers(doc, layer_ids, group_id=None):
         # setChildNodes does not mark the document as modified.
         doc.setModified(True)
 
-    return {"status": "ok", "layer_ids": layer_ids}
+    return {"status": "ok", "layer_ids": layer_ids, "previous_layer_ids": previous}

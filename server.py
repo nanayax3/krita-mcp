@@ -8,6 +8,7 @@ communicating with a Krita plugin via HTTP.
 
 from fastmcp import FastMCP
 import httpx
+import json
 import os
 from typing import Optional
 
@@ -325,6 +326,74 @@ def krita_open_file(path: str) -> str:
         return f"Error: {result['error']}"
 
     return f"Opened: {result.get('name', 'unknown')} ({result.get('width')}x{result.get('height')})"
+
+
+@mcp.tool()
+def krita_list_layers(group_id: Optional[str] = None) -> str:
+    """
+    List layers from top to bottom, including their IDs, names and types.
+
+    Args:
+        group_id: ID of a grouplayer to inspect. Omit for top-level layers.
+    """
+    result = send_command("list_layers", {"group_id": group_id})
+    if "error" in result:
+        return f"Error: {result['error']}"
+    return json.dumps(result["layers"], ensure_ascii=False)
+
+
+@mcp.tool()
+def krita_import_layer(
+    path: str,
+    name: Optional[str] = None,
+    x: int = 0,
+    y: int = 0,
+    group_id: Optional[str] = None
+) -> str:
+    """
+    Import an image at its original size as a new active paint layer.
+    Layered files are flattened to their visible composite.
+
+    Args:
+        path: Absolute image path on the machine running Krita.
+        name: Layer name. Defaults to the file name without its extension.
+        x: Left edge in canvas pixels.
+        y: Top edge in canvas pixels.
+        group_id: Add at the top of this group. Omit for the top of the document.
+    """
+    result = send_command("import_layer", {
+        "path": path, "name": name, "x": x, "y": y, "group_id": group_id
+    }, timeout=120.0)
+    if "error" in result:
+        return f"Error: {result['error']}"
+    return (f"Imported layer {result['name']} (ID: {result['id']}, "
+            f"{result['width']}x{result['height']}) at ({x}, {y})")
+
+
+@mcp.tool()
+def krita_reorder_layers(layer_ids: list[str], group_id: Optional[str] = None) -> str:
+    """
+    Reorder sibling layers in the active document, preserving group contents.
+    Krita does not record this operation in its undo history. To restore the
+    previous order, call this tool again with the returned arguments.
+
+    Args:
+        layer_ids: Every ID returned by krita_list_layers for this group exactly
+            once, in the desired order from top to bottom.
+        group_id: ID of the group to reorder. Omit for top-level layers.
+    """
+    result = send_command("reorder_layers", {
+        "layer_ids": layer_ids,
+        "group_id": group_id
+    }, timeout=120.0)
+    if "error" in result:
+        return f"Error: {result['error']}"
+    previous = result["previous_layer_ids"]
+    if previous == layer_ids:
+        return "Layer order unchanged"
+    restore = {"layer_ids": previous, "group_id": group_id}
+    return (f"Reordered {len(layer_ids)} layers. "
+            f"To restore, call krita_reorder_layers with {json.dumps(restore)}")
 
 
 if __name__ == "__main__":

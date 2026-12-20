@@ -91,7 +91,7 @@ class PaintRequestHandler(BaseHTTPRequestHandler):
                     "new_canvas", "set_color", "set_brush", "stroke",
                     "fill", "draw_shape", "get_canvas", "undo", "redo",
                     "clear", "save", "get_color_at", "list_brushes",
-                    "list_layers", "reorder_layers"
+                    "list_layers", "import_layer", "reorder_layers"
                 ]
             })
         else:
@@ -218,6 +218,8 @@ class KritaMCPExtension(Extension):
                 return self.cmd_open_file(params)
             elif action == "list_layers":
                 return layers.list_layers(self.get_active_document(), **params)
+            elif action == "import_layer":
+                return layers.import_layer(self.get_active_document(), **params)
             elif action == "reorder_layers":
                 return layers.reorder_layers(self.get_active_document(), **params)
             else:

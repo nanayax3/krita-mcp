@@ -343,6 +343,34 @@ def krita_list_layers(group_id: Optional[str] = None) -> str:
 
 
 @mcp.tool()
+def krita_import_layer(
+    path: str,
+    name: Optional[str] = None,
+    x: int = 0,
+    y: int = 0,
+    group_id: Optional[str] = None
+) -> str:
+    """
+    Import an image at its original size as a new active paint layer.
+    Layered files are flattened to their visible composite.
+
+    Args:
+        path: Absolute image path on the machine running Krita.
+        name: Layer name. Defaults to the file name without its extension.
+        x: Left edge in canvas pixels.
+        y: Top edge in canvas pixels.
+        group_id: Add at the top of this group. Omit for the top of the document.
+    """
+    result = send_command("import_layer", {
+        "path": path, "name": name, "x": x, "y": y, "group_id": group_id
+    }, timeout=120.0)
+    if "error" in result:
+        return f"Error: {result['error']}"
+    return (f"Imported layer {result['name']} (ID: {result['id']}, "
+            f"{result['width']}x{result['height']}) at ({x}, {y})")
+
+
+@mcp.tool()
 def krita_reorder_layers(layer_ids: list[str], group_id: Optional[str] = None) -> str:
     """
     Reorder sibling layers in the active document, preserving group contents.

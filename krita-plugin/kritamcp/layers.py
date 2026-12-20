@@ -1,5 +1,8 @@
 """Layer operations on the active document, run on Krita's main thread."""
 
+from pathlib import Path
+
+from krita import Krita
 from PyQt5.QtCore import QUuid
 
 
@@ -47,6 +50,76 @@ def list_layers(doc, group_id=None):
         for node in reversed(parent.childNodes()) if _is_layer(node)
     ]
     return {"status": "ok", "layers": layers}
+
+
+def _color_space(doc):
+    return doc.colorModel(), doc.colorDepth(), doc.colorProfile()
+
+
+def _copy_pixels(source, layer, x, y):
+    # Keep temporary buffers around one megapixel, even on large canvases.
+    width, height = source.width(), source.height()
+    if width <= 0 or height <= 0:
+        raise ValueError("Image has no pixels")
+    rows = max(1, 1024 * 1024 // width)
+    for top in range(0, height, rows):
+        count = min(rows, height - top)
+        pixels = source.pixelData(0, top, width, count)
+        if not layer.setPixelData(pixels, x, y + top, width, count):
+            raise RuntimeError("Could not copy image pixels")
+    return width, height
+
+
+def import_layer(doc, path=None, name=None, x=0, y=0, group_id=None):
+    """Copy the visible composite of a file into a new, editable paint layer."""
+    parent = _parent(doc, group_id, editing=True)
+    if not isinstance(path, str) or not path:
+        raise ValueError("No path specified")
+    image = Path(path)
+    if not image.is_absolute() or image.as_posix().startswith("//"):
+        raise ValueError("Provide an absolute local image path on the Krita machine")
+    if not image.is_file():
+        raise ValueError(f"File not found: {path}")
+    if name is None:
+        name = image.stem
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Layer name must be a non-empty string")
+    if type(x) is not int or type(y) is not int:
+        raise ValueError("x and y must be integer pixel coordinates")
+
+    # Open without a view or import dialogs. Only convert the temporary copy.
+    app = Krita.instance()
+    batch = app.batchmode()
+    try:
+        app.setBatchmode(True)
+        source = app.openDocument(image.as_posix())
+    finally:
+        app.setBatchmode(batch)
+    if not source:
+        raise ValueError(f"Could not open image: {path}")
+
+    try:
+        source.waitForDone()
+        target = _color_space(doc)
+        if _color_space(source) != target and not source.setColorSpace(*target):
+            raise RuntimeError("Could not convert image to the document color space")
+        source.refreshProjection()
+        layer = doc.createNode(name, "paintlayer")
+        if not layer:
+            raise RuntimeError("Could not create paint layer")
+        width, height = _copy_pixels(source, layer, x, y)
+    finally:
+        source.close()
+
+    # Attach only after the entire copy succeeds.
+    if not parent.addChildNode(layer, None):
+        raise RuntimeError("Could not add the imported layer")
+    doc.setActiveNode(layer)
+    doc.refreshProjection()
+    return {
+        "status": "ok", "id": _layer_id(layer), "name": name,
+        "width": width, "height": height, "x": x, "y": y
+    }
 
 
 def reorder_layers(doc, layer_ids, group_id=None):

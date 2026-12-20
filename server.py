@@ -8,6 +8,7 @@ communicating with a Krita plugin via HTTP.
 
 from fastmcp import FastMCP
 import httpx
+import json
 import os
 from typing import Optional
 
@@ -325,6 +326,39 @@ def krita_open_file(path: str) -> str:
         return f"Error: {result['error']}"
 
     return f"Opened: {result.get('name', 'unknown')} ({result.get('width')}x{result.get('height')})"
+
+
+@mcp.tool()
+def krita_list_layers(group_id: Optional[str] = None) -> str:
+    """
+    List layers from top to bottom, including their IDs, names and types.
+
+    Args:
+        group_id: ID of a grouplayer to inspect. Omit for top-level layers.
+    """
+    result = send_command("list_layers", {"group_id": group_id})
+    if "error" in result:
+        return f"Error: {result['error']}"
+    return json.dumps(result["layers"], ensure_ascii=False)
+
+
+@mcp.tool()
+def krita_reorder_layers(layer_ids: list[str], group_id: Optional[str] = None) -> str:
+    """
+    Reorder sibling layers in the active document, preserving group contents.
+
+    Args:
+        layer_ids: Every ID returned by krita_list_layers for this group exactly
+            once, in the desired order from top to bottom.
+        group_id: ID of the group to reorder. Omit for top-level layers.
+    """
+    result = send_command("reorder_layers", {
+        "layer_ids": layer_ids,
+        "group_id": group_id
+    }, timeout=120.0)
+    if "error" in result:
+        return f"Error: {result['error']}"
+    return f"Layer order (top to bottom): {', '.join(result['layer_ids'])}"
 
 
 if __name__ == "__main__":

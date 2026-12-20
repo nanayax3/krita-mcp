@@ -13,6 +13,8 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import os
 
+from . import layers
+
 # Configuration - customize these as needed
 SERVER_PORT = 5678
 CANVAS_OUTPUT_DIR = os.path.expanduser("~/krita-mcp-output")
@@ -88,7 +90,8 @@ class PaintRequestHandler(BaseHTTPRequestHandler):
                 "commands": [
                     "new_canvas", "set_color", "set_brush", "stroke",
                     "fill", "draw_shape", "get_canvas", "undo", "redo",
-                    "clear", "save", "get_color_at", "list_brushes"
+                    "clear", "save", "get_color_at", "list_brushes",
+                    "list_layers", "reorder_layers"
                 ]
             })
         else:
@@ -213,6 +216,10 @@ class KritaMCPExtension(Extension):
                 return self.cmd_list_brushes(params)
             elif action == "open_file":
                 return self.cmd_open_file(params)
+            elif action == "list_layers":
+                return layers.list_layers(self.get_active_document(), **params)
+            elif action == "reorder_layers":
+                return layers.reorder_layers(self.get_active_document(), **params)
             else:
                 return {"error": f"Unknown action: {action}"}
 

@@ -29,7 +29,7 @@ Copy the plugin files to your Krita plugins directory:
 | macOS | `~/Library/Application Support/krita/pykrita/` |
 
 Copy both:
-- `krita-plugin/kritamcp/` (the folder with `__init__.py`)
+- `krita-plugin/kritamcp/` (the entire folder, including `__init__.py` and `layers.py`)
 - `krita-plugin/kritamcp.desktop`
 
 Then in Krita: **Settings → Configure Krita → Python Plugin Manager → Enable "Krita MCP Bridge"** and restart Krita.
@@ -92,6 +92,9 @@ If using a virtual environment:
 | `krita_get_color_at` | Eyedropper — sample color at a pixel |
 | `krita_list_brushes` | List available brush presets |
 | `krita_open_file` | Open an existing .kra, .png, .jpg, etc. |
+| `krita_import_layer` | Import an image as a new active paint layer in the current document |
+| `krita_list_layers` | List layers and IDs from top to bottom in the document or a group |
+| `krita_reorder_layers` | Set the stacking order of layers in the document or a group |
 
 ## The Export Timeout Fix
 
